@@ -1,0 +1,91 @@
+#!/bin/bash
+# 在【Mac 新電腦】還原 Claude Desktop (Code 分頁) 的 session。
+# 用法：
+#   bash install-on-mac.sh --dry-run   # 只預覽，不做任何變更
+#   bash install-on-mac.sh             # 正式還原
+#   bash install-on-mac.sh --force     # Mac 帳號名稱和產生遷移包時指定的不同，仍要繼續
+set -euo pipefail
+
+PKG="$(cd "$(dirname "$0")" && pwd)"
+EXPECTED_USER="__MACUSER__"
+DRY=0; FORCE=0
+for a in "$@"; do
+  case "$a" in
+    --dry-run) DRY=1 ;;
+    --force)   FORCE=1 ;;
+    *) echo "未知參數：$a"; exit 2 ;;
+  esac
+done
+
+APPDIR="$HOME/Library/Application Support/Claude"
+SESS="$APPDIR/claude-code-sessions"
+
+echo "遷移包：$PKG"
+echo "目前帳號：$(id -un)（HOME=$HOME）"
+
+if [ "$HOME" != "/Users/$EXPECTED_USER" ] && [ $FORCE -eq 0 ]; then
+  echo "✗ 這個遷移包的路徑是為 /Users/$EXPECTED_USER 產生的，但目前 HOME=$HOME。"
+  echo "  請在 Windows 端用 -MacUser $(id -un) 重新產生；確定要照原路徑還原的話，加 --force。"
+  exit 1
+fi
+
+if pgrep -x Claude >/dev/null 2>&1; then
+  echo "✗ Claude 仍在執行，請先按 Cmd+Q 完全結束。"
+  [ $DRY -eq 1 ] || exit 1
+fi
+
+if [ ! -d "$APPDIR" ]; then
+  echo "✗ 找不到 $APPDIR"
+  echo "  請先安裝 Claude Desktop，用同一個帳號登入一次，再按 Cmd+Q 結束後重跑。"
+  exit 1
+fi
+
+echo
+echo "將建立的專案資料夾（已存在的不會動）："
+while IFS= read -r d || [ -n "$d" ]; do
+  [ -z "$d" ] && continue
+  if [ -d "$d" ]; then echo "  (已存在) $d"; else echo "  $d"; fi
+done < "$PKG/project-dirs.txt"
+
+echo
+echo "將寫入："
+echo "  $HOME/.claude"
+echo "  $SESS"
+
+if [ $DRY -eq 1 ]; then
+  echo
+  echo "[dry-run] 未做任何變更。"
+  exit 0
+fi
+
+TS="$(date +%Y%m%d-%H%M%S)"
+BK="$HOME/claude-backup-$TS"
+mkdir -p "$BK"
+[ -d "$HOME/.claude" ] && ditto "$HOME/.claude" "$BK/dot-claude"
+[ -d "$SESS" ] && ditto "$SESS" "$BK/claude-code-sessions"
+echo "✓ 已備份 Mac 上原有設定到 $BK"
+
+# 既有的唯讀檔（例如 skills 內 .git 的 pack 檔）會讓覆蓋失敗，先改成可寫入
+[ -d "$HOME/.claude" ] && chmod -R u+w "$HOME/.claude"
+[ -d "$SESS" ] && chmod -R u+w "$SESS"
+
+# ditto 會合併到既有資料夾；Mac 上的登入資訊存在鑰匙圈，不受影響
+ditto "$PKG/dot-claude" "$HOME/.claude"
+mkdir -p "$SESS"
+ditto "$PKG/claude-code-sessions" "$SESS"
+echo "✓ 已還原 ~/.claude 與 session 清單"
+
+n=0
+while IFS= read -r d || [ -n "$d" ]; do
+  [ -z "$d" ] && continue
+  if [ ! -d "$d" ]; then mkdir -p "$d"; n=$((n+1)); fi
+done < "$PKG/project-dirs.txt"
+echo "✓ 新建專案資料夾 $n 個（內容是空的，程式碼請另外複製或 git clone 進去）"
+
+# 從 Windows 複製來的腳本沒有執行權限，也可能被標成隔離檔
+find "$HOME/.claude/skills" "$HOME/.claude/plugins" "$HOME/.claude/hooks" -type f \( -name '*.sh' -o -name '*.py' \) -exec chmod +x {} + 2>/dev/null || true
+xattr -dr com.apple.quarantine "$HOME/.claude" 2>/dev/null || true
+
+echo
+echo "完成。打開 Claude Desktop，側欄應出現舊的 session。"
+echo "還有幾項要手動檢查，請看 README-MAC.md 的「還原後要檢查」。"

@@ -1,0 +1,9 @@
+# 遷移包含有私人對話紀錄，絕不 commit
+claude-migrate/
+claude-mac-pkg/
+macpkg/
+dot-claude/
+claude-code-sessions/
+*.jsonl
+paths.csv
+project-dirs.txt

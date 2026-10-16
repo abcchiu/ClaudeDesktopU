@@ -1,0 +1,60 @@
+# Claude Desktop session 遷移包（Windows → Mac）
+
+產生時間：__DATE__　目標 Mac 帳號：`/Users/__MACUSER__`
+
+## 包內容
+
+| 檔案 | 用途 |
+| --- | --- |
+| `dot-claude/` | 要放到 `~/.claude` 的內容：對話紀錄、memory、CLAUDE.md、rules、agents、skills、settings。路徑已轉成 Mac 格式 |
+| `claude-code-sessions/` | Desktop 側欄的 session 清單，要放到 `~/Library/Application Support/Claude/claude-code-sessions` |
+| `project-dirs.txt` | 每個 session 用到的 Mac 專案路徑 |
+| `paths.csv` | Windows 路徑與 Mac 路徑的對照表 |
+| `install-on-mac.sh` | 安裝腳本 |
+
+## 在 Mac 上的步驟
+
+1. 安裝 Claude Desktop，用**同一個帳號**登入一次，然後按 Cmd+Q 完全結束。
+2. 把整個遷移包資料夾複製到 Mac，例如放到「下載項目」。
+3. 打開「終端機」，先預覽：
+   ```bash
+   bash ~/Downloads/claude-mac-pkg/install-on-mac.sh --dry-run
+   ```
+4. 確認路徑沒問題後，正式執行：
+   ```bash
+   bash ~/Downloads/claude-mac-pkg/install-on-mac.sh
+   ```
+5. 打開 Claude Desktop，確認側欄出現舊的 session，並隨便開兩三個看看。
+
+## 還原後要檢查
+
+### 1. 專案程式碼要自己搬
+腳本只會建立**空的**專案資料夾。要繼續做的專案，請把程式碼複製或 `git clone` 到 `paths.csv` 的 MacPath 欄位所列的路徑。Unity 專案請排除 `Library/`、`Temp/`、`Logs/`。
+
+### 2. settings.json 已自動修改的地方
+__SETTINGS_CHANGES__
+
+macOS 預設沒有 Python。status line 要用 Python 的話，請先執行 `xcode-select --install` 或 `brew install python`。`statusline.py` 本身若有呼叫 Windows 專用的功能，也要另外改。
+
+### 3. 含 Windows 路徑或 Windows 指令的檔案（未修改，請自行確認）
+__WIN_REFS__
+
+特別留意：
+- `CLAUDE.md` 和 `rules/` 有針對 Windows 的規則，例如「PowerShell 內禁用 bash 語法」。在 Mac 上不會出錯，但可能誤導模型，建議改寫成 Mac 版本。
+- `settings.json` 的 Stop hook 用 `echo ... && read`，在 Mac 的 bash 可以執行，但仍建議確認。
+- 用到 Edge、PowerShell 或 `.exe` 的 skill（例如用 Playwright 驅動 Edge 的爬蟲類 skill）在 Mac 上可能無法執行。
+
+### 4. 無法判斷原路徑的 projects 資料夾（保留 Windows 版名稱）
+__UNMAPPED__
+
+這些資料夾通常只有 memory、沒有對話紀錄。需要的話，把它們改成對應 Mac 路徑的名稱：把路徑中英數字以外的字元都換成 `-`，例如 `/Users/__MACUSER__/WinE/tmp` 要改成 `-Users-__MACUSER__-WinE-tmp`。
+
+### 5. 其他
+- 繼續舊 session 時，Claude 看到的舊指令和輸出都是 Windows 格式。第一句請先告訴它「現在在 Mac 上」。
+- 官方插件商店沒有打包，Mac 版 Claude 會自動重新下載。
+- `.claude.json` 裡「已信任此資料夾」的紀錄沒有搬，第一次開各專案時會再跳一次信任確認。
+- 連接器（Gmail、Docs、visualize 等）綁在 claude.ai 帳號上，登入後會自動出現。
+- 舊電腦上已被自動清除的對話紀錄，在側欄可能仍有標題，但打不開內容。遷移前就是這樣。
+
+## 還原失敗時
+安裝腳本執行前會把 Mac 上原有的資料備份到 `~/claude-backup-<時間>`。把裡面的 `dot-claude` 和 `claude-code-sessions` 放回原處即可。
