@@ -54,6 +54,13 @@ $badNoNew = @($r.Bad | Where-Object { $_ -notmatch 'newpc' })
 Check 'W2 session 全部改寫並對上' ($badNoNew.Count -eq 0 -and $r.Ok -gt 0) ("ok=$($r.Ok) " + ($badNoNew -join '; '))
 $left = @(Get-ChildItem "$T\w2\.claude\projects" -Recurse -Filter *.jsonl | Where-Object { Select-String -LiteralPath $_.FullName -SimpleMatch -Pattern '"cwd":"D:', '"cwd":"E:', ('"cwd":"' + ($env:USERPROFILE -replace '\\','\\')) -Quiet }).Count
 Check 'W2 transcript 無舊路徑殘留' ($left -eq 0) "殘留 $left 檔"
+# session 清單裡任何「整個值是舊路徑」的欄位（folderPlace、gitAnchors、shellFolders 等）都要改寫
+$homeJ = [regex]::Escape(($env:USERPROFILE -replace '\\', '\\'))
+$oldVal = '[:\[,]\s*"(D:\\\\|E:\\\\|' + $homeJ + '(\\\\|"))'
+$metaLeft = @(Get-ChildItem "$T\w2\sessions" -Recurse -Filter 'local_*.json' | Where-Object { $_.Name -ne 'local_newpc.json' -and [regex]::IsMatch([IO.File]::ReadAllText($_.FullName), $oldVal, 'IgnoreCase') })
+Check 'W2 session 清單無舊路徑值殘留' ($metaLeft.Count -eq 0) ("殘留 $($metaLeft.Count) 檔: " + (($metaLeft | Select-Object -First 3).Name -join ', '))
+$newVals = @(Get-ChildItem "$T\w2\sessions" -Recurse -Filter 'local_*.json' | Where-Object { [IO.File]::ReadAllText($_.FullName) -match '"(realPath|gitAnchorsFolderRealpath|gitRoot)":"' }).Count
+$results['W2 含新欄位的 session 數'] = "$newVals"
 Check 'W2 jsonl 數相同' ((Get-ChildItem "$T\w2\.claude\projects" -Recurse -Filter *.jsonl).Count -eq $srcJsonl)
 Check 'W2 新電腦憑證保留' ((Get-Content "$T\w2\.claude\.credentials.json") -eq 'NEW-PC-TOKEN')
 Check 'W2 新電腦原有檔案保留' (Test-Path "$T\w2\.claude\new-pc-only.txt")

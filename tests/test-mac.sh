@@ -74,6 +74,11 @@ for f in glob.glob(os.path.join(H, '.claude', 'projects', '**', '*.jsonl'), recu
     total += 1
     if re.search(r'"(cwd|originCwd)":"[A-Za-z]:', open(f, encoding='utf-8', errors='replace').read()): left += 1
 print('JSONL_TOTAL', total); print('JSONL_WINLEFT', left)
+# session 清單裡任何「整個值是 Windows 路徑」的欄位（folderPlace、gitAnchors、shellFolders 等）都要改寫
+meta_left = 0
+for f in glob.glob(os.path.join(SESS, '**', '*.json'), recursive=True):
+    if re.search(r'[:\[,]\s*"[A-Za-z]:(\\\\|")', open(f, encoding='utf-8', errors='replace').read()): meta_left += 1
+print('META_WINLEFT', meta_left)
 # Mac 預設檔案系統不分大小寫：檢查 projects 資料夾名是否只差大小寫
 names = os.listdir(os.path.join(H, '.claude', 'projects'))
 low = {}
@@ -87,6 +92,7 @@ cat /tmp/verify.txt | sed 's/^/      /'
 v() { grep "^$1 " /tmp/verify.txt | awk '{print $2}'; }
 [ "$(v SESS_BAD)" = "0" ] && [ "$(v SESS_OK)" -gt 0 ]; check "M5 每個 session 路徑為 Mac 格式、資料夾存在、紀錄對上" $?
 [ "$(v JSONL_WINLEFT)" = "0" ]; check "M5 對話紀錄無 Windows 路徑殘留" $?
+[ "$(v META_WINLEFT)" = "0" ]; check "M5 session 清單無 Windows 路徑值殘留" $? "殘留 $(v META_WINLEFT) 檔"
 [ "$(v JSONL_TOTAL)" = "$(find $PKG/dot-claude/projects -name '*.jsonl' | wc -l)" ]; check "M5 對話紀錄數量與包相同" $?
 [ "$(v CASE_COLLIDE)" = "0" ]; check "M5 無大小寫衝突的資料夾（Mac 不分大小寫）" $?
 [ "$(v NOT_OWNED)" = "0" ]; check "M5 檔案擁有者正確" $?

@@ -55,6 +55,25 @@ function Update-CwdFields([string]$text) {
     $text
 }
 
+# session 清單用：改寫所有「整個字串值以舊路徑開頭」的欄位，不限欄位名
+# （cwd、folderPlace.realPath、gitAnchors.gitRoot、shellFolders 陣列元素等）；字串中間出現的路徑不動
+function Update-PathValues([string]$text) {
+    if ($Remap.Count -eq 0) { return $text }
+    $tokens = @{}; $i = 0
+    foreach ($k in ($Remap.Keys | Sort-Object Length -Descending)) {
+        $ek = [regex]::Escape(($k -replace '\\', '\\').TrimEnd('\'))
+        $ev = $Remap[$k] -replace '\\', '\\'
+        $tokA = "@@REMAP_A$i@@"; $tokB = "@@REMAP_B$i@@"; $i++
+        $tokens[$tokA] = $ev.TrimEnd('\') + '"'
+        $tokens[$tokB] = $ev
+        $lead = '(?<=[:\[,]\s*")'
+        $text = [regex]::Replace($text, $lead + $ek + '"', $tokA, 'IgnoreCase')
+        $text = [regex]::Replace($text, $lead + $ek + '\\\\', $tokB, 'IgnoreCase')
+    }
+    foreach ($t in $tokens.Keys) { $text = $text.Replace($t, $tokens[$t]) }
+    $text
+}
+
 # --- 檢查 ---
 foreach ($d in "$From\dot-claude", "$From\claude-code-sessions") {
     if (-not (Test-Path $d)) { throw "找不到 $d，請確認 -From 指向 Export 產生的資料夾。" }
@@ -138,7 +157,7 @@ if ($LASTEXITCODE -ge 8) { throw "還原 claude-code-sessions 失敗 (robocopy e
 foreach ($mf in $metaFiles) {
     $path = Join-Path $SessionsDir $mf.FullName.Substring("$From\claude-code-sessions".Length)
     $t = [IO.File]::ReadAllText($path, $utf8)
-    $n = Update-CwdFields $t
+    $n = Update-PathValues $t
     if ($n -ne $t) { [IO.File]::WriteAllText($path, $n, $utf8) }
 }
 

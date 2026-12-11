@@ -57,9 +57,18 @@ function Update-CwdFields([string]$text) {
         '"' + $m.Groups[1].Value + '":"' + (Convert-ToMacPath $win) + '"'
     })
 }
-function Update-JsonFile([string]$path) {
+# session 清單用：改寫所有「整個字串值是 Windows 路徑」的欄位，不限欄位名
+# （cwd、folderPlace.realPath、gitAnchors.gitRoot、shellFolders 陣列元素等）；字串中間出現的路徑不動
+$pathValuePattern = '(?<=[:\[,]\s*")([A-Za-z]:(?:\\\\(?:[^"\\]|\\.)*)?)(?=")'
+function Update-PathValues([string]$text) {
+    [regex]::Replace($text, $pathValuePattern, {
+        param($m)
+        Convert-ToMacPath ($m.Groups[1].Value -replace '\\\\', '\')
+    })
+}
+function Update-JsonFile([string]$path, [switch]$AllPaths) {
     $t = [IO.File]::ReadAllText($path, $utf8)
-    $n = Update-CwdFields $t
+    $n = if ($AllPaths) { Update-PathValues $t } else { Update-CwdFields $t }
     if ($n -ne $t) { [IO.File]::WriteAllText($path, $n, $utf8) }
 }
 
@@ -98,7 +107,7 @@ if ($LASTEXITCODE -ge 8) { throw "複製 claude-code-sessions 失敗 (robocopy e
 $metas = Get-ChildItem $SessionsDir -Recurse -File -Filter 'local_*.json' | ForEach-Object {
     try { Get-Content $_.FullName -Raw | ConvertFrom-Json } catch { }
 } | Where-Object { $_.cwd }
-foreach ($f in Get-ChildItem "$Out\claude-code-sessions" -Recurse -File -Filter '*.json') { Update-JsonFile $f.FullName }
+foreach ($f in Get-ChildItem "$Out\claude-code-sessions" -Recurse -File -Filter '*.json') { Update-JsonFile $f.FullName -AllPaths }
 
 # ---------- 3. projects\<編碼資料夾> -> Mac 編碼名稱（用複製，不改名）----------
 Write-Host '3/5 轉換 projects（對話紀錄與 memory）...'

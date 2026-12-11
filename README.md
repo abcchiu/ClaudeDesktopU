@@ -15,6 +15,8 @@ Claude Desktop 的 session 分兩處存放，兩處都要搬：
 
 對話紀錄放在 `.claude/projects/<編碼後的路徑>/<session id>.jsonl`。資料夾名稱是把專案絕對路徑中英數字以外的字元都換成 `-`，例如 `D:\testApk\app` 會變成 `D--testApk-app`。側欄清單的每個 `local_*.json` 都記錄了 `cwd`（專案路徑）和 `cliSessionId`。所以路徑一變，兩邊都要改寫。
 
+Desktop 新版的 session 清單還會在其他欄位記錄路徑，例如 `folderPlace.realPath`、`gitAnchors.gitRoot`、`gitAnchorsFolderRealpath`，以及 `shellFolders` 陣列。匯入時，session 清單裡凡是整個值就是一個路徑的欄位都會一起改寫；路徑若只出現在一段文字中間，例如摘要，則保持原樣。對話紀錄只改寫 `cwd` 和 `originCwd`。
+
 **不會搬的東西：**
 - 登入憑證：新電腦請重新登入。
 - 專案的程式碼：請自己複製或 `git clone`。
